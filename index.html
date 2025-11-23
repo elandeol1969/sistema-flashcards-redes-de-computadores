@@ -1,0 +1,236 @@
+<!-- Chosen Palette: Study Teal (Base: White/Light Gray, Primary: Teal-600, Accent: Blue-500) -->
+<!-- Application Structure Plan: The SPA uses a simple, centered card layout, ideal for a focused memorization task. The structure consists of a main container, a dynamic card element (front/back), and a set of fixed control buttons (navigation, flip, shuffle) below the card. This minimalist approach minimizes distractions, prioritizing the interaction with the flashcard itself. The user flow is linear (next/previous) or random (shuffle), making the process repetitive and effective for retention. -->
+<!-- Visualization & Content Choices: The main content is textual flashcards (Questions & Answers/Definitions). Goal -> Inform/Memorize -> Presentation Method -> Dynamic Text Card (Front/Back) -> Interaction -> Click to flip, Button clicks for navigation and shuffle -> Justification -> Highly effective structure for rote memorization and self-testing. Library/Method -> Vanilla JS. -->
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcards - Redes de Computadores</title>
+    <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f0f4f8; }
+        .flashcard-container { perspective: 1000px; height: 400px; }
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3rem;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+        .card-front { background-color: #ffffff; color: #0f172a; }
+        .card-back { background-color: #0f766e; color: #ffffff; transform: rotateY(180deg); }
+        .control-button { transition: background-color 0.2s, transform 0.1s; }
+        .control-button:hover { transform: translateY(-1px); }
+        .control-button:active { transform: translateY(0); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-extrabold text-gray-800">Flashcards de Redes de Computadores</h1>
+            <p class="text-lg text-teal-600 mt-2">Revisão Completa: 50 Conceitos Essenciais</p>
+        </header>
+
+        <!-- Flashcard Display Area -->
+        <div class="flashcard-container mb-8">
+            <div id="flashcard" class="flashcard">
+                <div class="card-face card-front">
+                    <div class="p-4">
+                        <span class="text-base text-gray-500 font-semibold mb-2 block" id="card-status">Frente do Cartão</span>
+                        <p class="text-2xl md:text-3xl font-bold" id="card-text-front">Carregando...</p>
+                    </div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="p-4">
+                        <span class="text-base text-teal-200 font-semibold mb-2 block">Resposta/Definição</span>
+                        <p class="text-xl md:text-2xl" id="card-text-back"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls and Status -->
+        <div class="flex flex-col items-center space-y-4">
+            <!-- Navigation and Flip Buttons -->
+            <div class="flex space-x-3 md:space-x-6">
+                <button id="prev-btn" class="control-button px-4 py-2 bg-blue-500 text-white rounded-full font-semibold shadow-md hover:bg-blue-600 disabled:opacity-50">
+                    &#x25C0; Voltar
+                </button>
+                <button id="flip-btn" class="control-button px-6 py-2 bg-teal-600 text-white rounded-full font-bold shadow-lg hover:bg-teal-700">
+                    Virar (Girar)
+                </button>
+                <button id="next-btn" class="control-button px-4 py-2 bg-blue-500 text-white rounded-full font-semibold shadow-md hover:bg-blue-600 disabled:opacity-50">
+                    Avançar &#x25B6;
+                </button>
+            </div>
+
+            <!-- Utility Buttons -->
+            <div class="flex space-x-4 pt-2">
+                <button id="shuffle-btn" class="control-button px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-300">
+                    &#x21C6; Embaralhar
+                </button>
+            </div>
+
+            <!-- Card Counter -->
+            <p id="counter" class="text-gray-600 mt-4 text-sm font-medium">Cartão 1 de 50</p>
+        </div>
+    </div>
+
+    <script>
+        const flashcardData = [
+            { "front": "Protocolo TCP", "back": "Confiável e orientado à conexão. Garante a entrega ordenada dos pacotes. (Ex: Web, E-mail)" },
+            { "front": "Protocolo UDP", "back": "Não confiável e não orientado à conexão. Rápido, mas não garante entrega. (Ex: Streaming, Jogos, VoIP)" },
+            { "front": "Camada de Aplicação (TCP/IP)", "back": "Camada onde os aplicativos do usuário interagem com a rede. (Protocolos: HTTP, SMTP, DNS)" },
+            { "front": "Camada de Transporte (TCP/IP)", "back": "Responsável pela comunicação ponta a ponta e controle de fluxo. (Protocolos: TCP, UDP)" },
+            { "front": "Camada de Rede/Internet (TCP/IP)", "back": "Responsável pelo endereçamento lógico (IP) e roteamento de pacotes entre redes distintas." },
+            { "front": "Camada de Enlace/Acesso (TCP/IP)", "back": "Lida com o Endereçamento Físico (MAC) e transmissão de bits pelo meio físico (cabos, Wi-Fi)." },
+            { "front": "Formato do Endereço IPv4", "back": "32 bits, representado por 4 números decimais de 0 a 255 separados por pontos (Octetos)." },
+            { "front": "Formato do Endereço IPv6", "back": "128 bits, representado por 8 blocos de 4 caracteres hexadecimais separados por dois pontos." },
+            { "front": "Função da Máscara de Sub-rede", "back": "Definir qual parte de um endereço IP (IPv4) pertence à Rede e qual parte pertence ao Host." },
+            { "front": "Endereço de Broadcast", "back": "O último endereço IP de uma sub-rede, usado para enviar uma mensagem para todos os hosts nela. (Bits de Host = 1)" },
+            { "front": "Faixa de IP Privado (Classe C)", "back": "Intervalo de 192.168.0.0 a 192.168.255.255. Não é roteável na Internet." },
+            { "front": "Comando `ping`", "back": "Ferramenta de diagnóstico que testa a conectividade e o tempo de resposta de um host usando o protocolo ICMP." },
+            { "front": "Comando `ipconfig` (Windows)", "back": "Exibe a configuração de IP da máquina (IP, Máscara, Gateway Padrão, DNS). No Linux/macOS, usa-se `ifconfig` ou `ip a`." },
+            { "front": "Comando `tracert` (Windows)", "back": "Traça a rota (salto por salto) que um pacote faz até um destino, identificando os roteadores intermediários." },
+            { "front": "Comando `nslookup`", "back": "Ferramenta usada para diagnosticar problemas de resolução de nomes (DNS) e consultar servidores de nomes." },
+            { "front": "Gateway Padrão", "back": "O endereço IP do roteador que serve como ponto de saída para redes externas (como a Internet)." },
+            { "front": "Equipamento: Hub", "back": "Camada 1 (Física). Repete o sinal elétrico para todas as portas (Broadcast). Obsoleto." },
+            { "front": "Equipamento: Switch", "back": "Camada 2 (Enlace). Usa o Endereço MAC para comutar quadros diretamente para a porta de destino." },
+            { "front": "Equipamento: Roteador", "back": "Camada 3 (Rede). Conecta redes diferentes (Ex: LAN e WAN) e usa o Endereço IP." },
+            { "front": "Segurança Wi-Fi: WEP", "back": "Wired Equivalent Privacy. Protocolo obsoleto e extremamente inseguro. Nunca deve ser usado." },
+            { "front": "Segurança Wi-Fi: WPA2", "back": "Padrão recomendado que utiliza criptografia forte **AES** (Advanced Encryption Standard)." },
+            { "front": "Segurança Wi-Fi: Frequência 2.4 GHz", "back": "Oferece maior alcance e melhor penetração de obstáculos, mas é mais lento e sofre mais interferência." },
+            { "front": "Ameaça: Phishing", "back": "Técnica de Engenharia Social para roubar credenciais, fingindo ser uma entidade confiável." },
+            { "front": "Ameaça: Ransomware", "back": "Malware que criptografa os dados do usuário e exige resgate. Afeta a **Disponibilidade**." },
+            { "front": "Ameaça: DDoS", "back": "Distributed Denial of Service. Inundação massiva de tráfego que derruba o serviço-alvo. Afeta a **Disponibilidade**." },
+            { "front": "Mecanismo: Three-Way Handshake", "back": "Sequência SIN, SIN-ACK, ACK usada pelo TCP para estabelecer uma conexão confiável antes da transferência de dados." },
+            { "front": "Função do DNS", "back": "Domain Name System. Traduz nomes de domínio (ex: google.com) para endereços IP (Ex: 142.250.7.197)." },
+            { "front": "Octeto", "back": "Termo usado para designar cada um dos quatro grupos de 8 bits em um endereço IPv4." },
+            { "front": "Diferença Chave TCP vs UDP", "back": "TCP usa Handshake e garante a entrega; UDP não usa Handshake e não garante a entrega." },
+            { "front": "Regra de Abreviação IPv6", "back": "Uma única sequência contínua de blocos de zeros pode ser substituída por `::` (dois-pontos duplos)." },
+            { "front": "Faixa de IP Privado (Classe B)", "back": "Intervalo de 172.16.0.0 a 172.31.255.255. Usado para redes corporativas de médio porte." },
+            { "front": "Endereço Loopback (Localhost)", "back": "O endereço IP 127.0.0.1 (ou ::1 no IPv6), usado para testar a pilha de protocolos da própria máquina." },
+            { "front": "Notação CIDR /24", "back": "Máscara de sub-rede 255.255.255.0, significando que os primeiros 24 bits identificam a rede." },
+            { "front": "Componentes de um IP", "back": "Um endereço IP é dividido em duas partes: ID da Rede (Network ID) e ID do Host (Host ID)." },
+            { "front": "Conceito de Subnetting (Sub-redes)", "back": "Técnica de dividir uma grande rede em redes menores e mais eficientes, usando bits da porção de Host." },
+            { "front": "Sintoma de `ping` 'Host inacessível'", "back": "Indica que o problema está na sua rede local, como falha no Gateway Padrão (roteador)."},
+            { "front": "Sintoma de `ping` 'Esgotado o tempo limite'", "back": "Indica que o pacote se perdeu no caminho (roteamento externo falhou) ou o destino está bloqueando a comunicação." },
+            { "front": "Função do comando `netstat`", "back": "Exibe as conexões de rede ativas, as portas em estado de 'LISTENING' e as estatísticas de protocolo." },
+            { "front": "Informação crucial do `ipconfig /all`", "back": "Mostra o Endereço Físico (MAC) e o Servidor DNS configurado." },
+            { "front": "Protocolo ICMP", "back": "Internet Control Message Protocol. Protocolo usado para enviar mensagens de erro e informações operacionais (usado pelo `ping`)." },
+            { "front": "Padrão de Cabo: T568B", "back": "Um dos dois padrões de crimpagem. Corrigir a ordem é essencial para cabos Diretos (junto com outro T568B)." },
+            { "front": "Cabo Crossover", "back": "Cabo que usa T568A em uma ponta e T568B na outra. Usado para conectar dispositivos iguais (Ex: PC-PC ou Switch-Switch)." },
+            { "front": "Fibra Monomodo (Single-Mode)", "back": "Usa laser, tem maior banda e é usada para longas distâncias (quilômetros)." },
+            { "front": "Fibra Multimodo (Multi-Mode)", "back": "Usa LED, tem menor banda e é mais usada para curtas distâncias (centenas de metros) em LANs." },
+            { "front": "Função do Firewall", "back": "Equipamento/software que filtra o tráfego de rede (entrada e saída) com base em regras de segurança pré-definidas (porta, IP, protocolo)." },
+            { "front": "Padrão Wi-Fi 802.11ac (Wi-Fi 5)", "back": "Padrão que opera exclusivamente na frequência de 5 GHz, oferecendo altas velocidades de gigabit." },
+            { "front": "Padrão Wi-Fi 802.11ax (Wi-Fi 6)", "back": "Padrão mais recente. Oferece melhor eficiência em ambientes congestionados, usando 2.4 GHz e 5 GHz." },
+            { "front": "Criptografia usada no WPA2", "back": "AES (Advanced Encryption Standard). Essencial para a segurança das redes sem fio atuais." },
+            { "front": "Tríade CIA: Integridade", "back": "Garantir que a informação não foi alterada indevidamente ou acidentalmente (uso de Hashes ou Assinaturas Digitais)." },
+            { "front": "Diferença Worm vs Vírus", "back": "Worm: Se propaga sozinho pela rede. Vírus: Precisa de um arquivo hospedeiro e da execução pelo usuário para se espalhar." }
+        ];
+
+        let currentCardIndex = 0;
+        let isFlipped = false;
+        let cards = [...flashcardData]; 
+
+        const cardElement = document.getElementById('flashcard');
+        const frontText = document.getElementById('card-text-front');
+        const backText = document.getElementById('card-text-back');
+        const counterElement = document.getElementById('counter');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const flipBtn = document.getElementById('flip-btn');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+
+        function updateCardDisplay() {
+            const card = cards[currentCardIndex];
+            
+            frontText.textContent = card.front;
+            backText.textContent = card.back;
+            
+            counterElement.textContent = `Cartão ${currentCardIndex + 1} de ${cards.length}`;
+            
+            prevBtn.disabled = currentCardIndex === 0;
+            nextBtn.disabled = currentCardIndex === cards.length - 1;
+            
+            if (isFlipped) {
+                cardElement.classList.add('flipped');
+                document.getElementById('card-status').textContent = 'Fundo do Cartão (Resposta)';
+            } else {
+                cardElement.classList.remove('flipped');
+                document.getElementById('card-status').textContent = 'Frente do Cartão (Pergunta)';
+            }
+        }
+
+        function flipCard() {
+            isFlipped = !isFlipped;
+            updateCardDisplay();
+        }
+
+        function navigate(direction) {
+            isFlipped = false;
+            let newIndex = currentCardIndex + direction;
+            
+            if (newIndex >= 0 && newIndex < cards.length) {
+                currentCardIndex = newIndex;
+                updateCardDisplay();
+            }
+        }
+
+        function shuffleCards() {
+            // Fisher-Yates shuffle algorithm
+            for (let i = cards.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cards[i], cards[j]] = [cards[j], cards[i]];
+            }
+            currentCardIndex = 0;
+            isFlipped = false;
+            updateCardDisplay();
+        }
+
+        // Event Listeners
+        flipBtn.addEventListener('click', flipCard);
+        cardElement.addEventListener('click', flipCard); // Permite virar clicando no card
+        prevBtn.addEventListener('click', () => navigate(-1));
+        nextBtn.addEventListener('click', () => navigate(1));
+        shuffleBtn.addEventListener('click', shuffleCards);
+
+        // Inicialização
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight') {
+                navigate(1);
+            } else if (e.key === 'ArrowLeft') {
+                navigate(-1);
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                flipCard();
+            }
+        });
+
+        // Chamada inicial para carregar o primeiro cartão
+        updateCardDisplay();
+    </script>
+</body>
+</html>
